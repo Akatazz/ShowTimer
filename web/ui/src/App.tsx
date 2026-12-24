@@ -5,12 +5,21 @@ import {
 	formatHMS,
 	formatVariance,
 	formatWallClock,
-	visualStateMeta,
+	raceFlagMeta,
 } from './bridge'
 import { HoldButton } from './components/HoldButton'
+import { LumosMark } from './components/LumosMark'
 import { RunOfShowPanel } from './components/RunOfShowPanel'
 import { SettingsAndSyncPanel } from './components/SettingsAndSyncPanel'
 import { ShowControlPanel } from './components/ShowControlPanel'
+import {
+	ArtNetLogo,
+	CompanionLogo,
+	NavGlyph,
+	OscLogo,
+	RaceFlagGlyph,
+	SacnLogo,
+} from './components/ShowTimerSymbols'
 import { StageDisplay } from './components/StageDisplay'
 import type {
 	ActualsRunSummary,
@@ -78,7 +87,6 @@ export const App: React.FC = () => {
 		return () => window.clearInterval(id)
 	}, [])
 
-	// Initial bootstrap
 	useEffect(() => {
 		let active = true
 		void (async () => {
@@ -93,7 +101,6 @@ export const App: React.FC = () => {
 				setShow(curShow)
 				setSettings(setts)
 
-				// Desktop-only rich metadata (gracefully ignored in standalone browser Stage Display)
 				const [allShows, ctrlCfg, ctrlSt, sCfg, sSt, hw, mons, audit, actuals] =
 					await Promise.allSettled([
 						bridge.listShows(),
@@ -121,7 +128,7 @@ export const App: React.FC = () => {
 				if (audit.status === 'fulfilled') setAuditEntries(audit.value)
 				if (actuals.status === 'fulfilled') setActualsRuns(actuals.value)
 			} catch (err) {
-				setBannerNotice(`Connecting to ShowTimer core… (${String(err)})`)
+				setBannerNotice(`Connecting to Lumos ShowTimer core… (${String(err)})`)
 			}
 		})()
 
@@ -136,7 +143,6 @@ export const App: React.FC = () => {
 		}
 	}, [])
 
-	// Apply Accessibility CSS custom properties & color-safe mode
 	useEffect(() => {
 		if (!settings) return
 		document.documentElement.style.setProperty('--ui-scale', String(settings.ui_text_scale))
@@ -144,7 +150,6 @@ export const App: React.FC = () => {
 		document.documentElement.dataset.colorMode = settings.color_safe_mode
 	}, [settings])
 
-	// Operator Keyboard Shortcuts (ignored while typing inside inputs)
 	useEffect(() => {
 		if (isStageRoute) return
 		const onKey = (e: KeyboardEvent) => {
@@ -207,68 +212,76 @@ export const App: React.FC = () => {
 	}
 
 	const isRunning = snapshot?.run_state === 'running'
+	const isPaused = snapshot?.run_state === 'paused'
+	const isRehearsal = Boolean(snapshot?.rehearsal_mode)
 	const isEditLocked = manualEditLock || (Boolean(settings?.edit_lock_when_live) && isRunning)
 	const visual = snapshot?.visual_state ?? 'on_track'
-	const visualMeta = visualStateMeta(visual)
+	const flagMeta = raceFlagMeta(visual, isRehearsal, isPaused)
 	const variance = formatVariance(snapshot?.schedule_variance_ms ?? 0)
 	const outputsArmed = controlStatus?.outputs_armed ?? false
 	const clockFormat = settings?.clock_format ?? 'twenty_four_hour'
+	const progressPct = Math.min(100, Math.max(0, Math.round((snapshot?.progress_ratio ?? 0) * 100)))
+	const countdownText = snapshot
+		? formatCountdown(snapshot.segment_remaining_ms, snapshot.segment_overtime_ms)
+		: '00:00'
+
+	const skippedSet = new Set(snapshot?.skipped_segment_ids ?? [])
+	const completedSet = new Set(snapshot?.completed_segment_ids ?? [])
 
 	return (
-		<div className="app-shell">
+		<div className="workstation-shell">
 			<a href="#main-operator" className="skip-link">
 				Skip to Operator Console
 			</a>
 
-			{/* Top Live Status Strip */}
-			<header className="top-bar">
-				<div className="brand-group">
-					<h1 className="brand-title">ShowTimer</h1>
-					<span style={{ color: 'var(--fg-muted)' }}>{snapshot?.show_title ?? 'Loading…'}</span>
-					{snapshot?.rehearsal_mode && (
-						<span className="pill rehearsal">REHEARSAL {snapshot.rehearsal_speed}x</span>
-					)}
-					<span className={`pill ${variance.kind}`}>{variance.label}</span>
+			{/* TOP 44px BROADCAST MASTER BAR */}
+			<header className="master-bar">
+				<div className="master-left">
+					<LumosMark size={20} />
+					<span className="master-divider" aria-hidden="true" />
+					<h1 className="show-name-label">{snapshot?.show_title ?? 'Loading Show…'}</h1>
+					<span className={`delta-block mono ${variance.kind}`}>SHOW {variance.label}</span>
 				</div>
 
-				<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.55rem' }}>
-					<span className="tabular" style={{ fontWeight: 700 }}>
+				<div className="master-right">
+					<span className="master-clock tabular mono" aria-label="Master Wall Clock">
 						{formatWallClock(nowMs, clockFormat)}
 					</span>
 
 					<button
 						type="button"
-						className={manualEditLock ? 'warn' : ''}
+						className={isEditLocked ? 'warn' : ''}
 						aria-pressed={isEditLocked}
 						onClick={() => setManualEditLock((v) => !v)}
 					>
-						{isEditLocked ? '🔒 Edits Locked' : '🔓 Edits Unlocked'}
+						{isEditLocked ? 'LOCKED' : 'UNLOCKED'}
 					</button>
 
 					<button
 						type="button"
-						className={snapshot?.rehearsal_mode ? 'warn' : ''}
+						className={isRehearsal ? 'rehearsal-btn' : ''}
+						aria-pressed={isRehearsal}
 						onClick={() =>
 							bridge.sendCommand({
 								command: 'set_rehearsal_mode',
-								enabled: !snapshot?.rehearsal_mode,
+								enabled: !isRehearsal,
 								speed_multiplier: 1.0,
 							})
 						}
 					>
-						{snapshot?.rehearsal_mode ? 'Exit Rehearsal' : 'Rehearsal Mode'}
+						{isRehearsal ? 'REH ON' : 'REH'}
 					</button>
 
 					<button
 						type="button"
-						className={outputsArmed ? 'danger' : ''}
+						className={outputsArmed ? 'armed-btn' : ''}
 						aria-pressed={outputsArmed}
 						onClick={async () => {
 							const st = await bridge.setOutputsArmed(!outputsArmed)
 							setControlStatus(st)
 						}}
 					>
-						{outputsArmed ? '● OUTPUTS ARMED' : '○ Outputs Disarmed'}
+						{outputsArmed ? 'BUS ARMED' : 'BUS SAFE'}
 					</button>
 
 					{monitors.length > 0 && (
@@ -279,10 +292,10 @@ export const App: React.FC = () => {
 								setSelectedMonitor(e.target.value === '' ? null : Number(e.target.value))
 							}
 						>
-							<option value="">Windowed Stage Display</option>
+							<option value="">Windowed</option>
 							{monitors.map((m) => (
 								<option key={m.index} value={m.index}>
-									Monitor {m.index + 1}: {m.name} ({m.width}×{m.height})
+									M{m.index + 1}: {m.name}
 								</option>
 							))}
 						</select>
@@ -293,27 +306,28 @@ export const App: React.FC = () => {
 						className="primary"
 						onClick={() => bridge.openStageDisplay(selectedMonitor, selectedMonitor !== null)}
 					>
-						Launch Stage Display
+						STAGE OUT
 					</button>
 				</div>
 			</header>
 
-			{/* Primary Navigation Tabs — Remote Inputs and Cue Outputs cleanly separated */}
-			<nav className="nav-tabs" aria-label="ShowTimer Views" role="tablist">
+			{/* SLIM 52px LEFT HARDWARE MODE RAIL */}
+			<nav className="mode-rail" aria-label="ShowTimer Views" role="tablist">
 				{(
 					[
-						['rundown', 'Run of Show & Live'],
-						['inputs', 'Remote Control Inputs'],
-						['outputs', 'Cue & Data Outputs'],
-						['diagnostics', 'Network & Diagnostics'],
-						['settings', 'Sync, Library & Accessibility'],
+						['rundown', 'PIT'],
+						['inputs', 'IN'],
+						['outputs', 'OUT'],
+						['diagnostics', 'NET'],
+						['settings', 'SYS'],
 					] as Array<[ActiveTab, string]>
-				).map(([id, label]) => (
+				).map(([id, shortLabel]) => (
 					<button
 						key={id}
 						type="button"
 						role="tab"
-						className="nav-tab"
+						title={shortLabel}
+						className="mode-rail-btn mono"
 						aria-selected={tab === id}
 						onClick={() => {
 							setTab(id)
@@ -327,349 +341,464 @@ export const App: React.FC = () => {
 							}
 						}}
 					>
-						{label}
+						<NavGlyph kind={id} size={15} />
+						<span>{shortLabel}</span>
 					</button>
 				))}
 			</nav>
 
-			<main id="main-operator" tabIndex={-1} className="main-content">
-				{bannerNotice && (
-					<div role="status" aria-live="polite" className="diagnostic-box warning" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-						<span>{bannerNotice}</span>
-						<button type="button" onClick={() => setBannerNotice(null)}>
-							Dismiss
+			{/* EDGE-TO-EDGE RACE SECTOR SPLIT BAR */}
+			<section className="sector-bar" aria-label="Show Sector Timeline">
+				<span className="sector-bar-tag mono">SECTORS</span>
+				<div className="sector-segments">
+					{(show?.segments ?? []).map((seg) => {
+						const isActive = seg.id === snapshot?.active_segment_id
+						const isDone = completedSet.has(seg.id)
+						const isSkipped = skippedSet.has(seg.id)
+						const weight = Math.max(1, Math.round(seg.planned_duration_ms / 60_000))
+						return (
+							<button
+								key={seg.id}
+								type="button"
+								style={{ flex: `${weight} 1 0` }}
+								data-state={isActive ? visual : undefined}
+								className={`sector-cell mono ${isActive ? 'active' : ''} ${isDone ? 'completed' : ''} ${isSkipped ? 'skipped' : ''}`}
+								title={`Cue ${seg.cue_id}: ${seg.title} (${formatHMS(seg.planned_duration_ms)})`}
+								onClick={() => void bridge.sendCommand({ command: 'jump_to_segment', segment_id: seg.id })}
+							>
+								{isActive && <span className="sector-cell-fill" style={{ width: `${progressPct}%` }} />}
+								<span style={{ position: 'relative', zIndex: 1 }}>{seg.cue_id}</span>
+							</button>
+						)
+					})}
+					<div className="sector-finish-cap checker-band" title="Checkered Flag Finish" aria-hidden="true" />
+				</div>
+			</section>
+
+			{/* MAIN WORKSPACE AREA */}
+			<main id="main-operator" tabIndex={-1} className="workspace-area">
+				{isRehearsal && (
+					<div className="rehearsal-strip mono" role="status">
+						<span>PURPLE SECTOR · REHEARSAL MODE ({snapshot?.rehearsal_speed}x) — LIVE OUTPUTS SUPPRESSED</span>
+						<button
+							type="button"
+							onClick={() =>
+								bridge.sendCommand({
+									command: 'set_rehearsal_mode',
+									enabled: false,
+									speed_multiplier: 1.0,
+								})
+							}
+						>
+							EXIT REH
 						</button>
 					</div>
 				)}
 
-				{/* Always-Visible Live Countdown Hero + Quick Controls */}
-				<div className="hero-grid">
-					<section className="card timer-hero" data-state={visual} aria-label="Live Countdown">
-						<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-							<span className="pill">
-								<span aria-hidden="true">{visualMeta.symbol}</span> {visualMeta.label}
-							</span>
-							<span className="tabular" style={{ color: 'var(--fg-muted)', fontSize: '0.9rem' }}>
-								Cue {snapshot?.active_cue_id ?? '—'} · Planned {formatHMS(snapshot?.segment_planned_ms ?? 0)}
-								{snapshot && snapshot.segment_adjustment_ms !== 0 && (
-									<>
-										{' '}
-										(Adj {snapshot.segment_adjustment_ms > 0 ? '+' : '-'}
-										{formatHMS(Math.abs(snapshot.segment_adjustment_ms))})
-									</>
-								)}
-							</span>
-						</div>
+				{bannerNotice && (
+					<div role="status" aria-live="polite" className="notice-strip">
+						<span>{bannerNotice}</span>
+						<button type="button" onClick={() => setBannerNotice(null)}>
+							DISMISS
+						</button>
+					</div>
+				)}
 
-						<div className="countdown-readout tabular">
-							{snapshot
-								? formatCountdown(snapshot.segment_remaining_ms, snapshot.segment_overtime_ms)
-								: '00:00'}
-						</div>
-
-						<div style={{ fontSize: '1.25rem', fontWeight: 700 }}>
-							{snapshot?.active_segment_title ?? 'No Segment Selected'}
-						</div>
-						{snapshot?.active_segment_speaker && (
-							<div style={{ color: 'var(--fg-muted)' }}>{snapshot.active_segment_speaker}</div>
-						)}
-
-						<div style={{ color: 'var(--fg-muted)', fontSize: '0.92rem' }}>
-							Show remaining {formatHMS(snapshot?.show_remaining_ms ?? 0)}
-							{' · '}
-							Next:{' '}
-							{snapshot?.next_segment_title
-								? `[${snapshot.next_cue_id ?? ''}] ${snapshot.next_segment_title}`
-								: 'End of Show'}
-						</div>
-
-						<div
-							className="progress-track"
-							role="progressbar"
-							aria-label="Segment progress"
-							aria-valuenow={Math.round((snapshot?.progress_ratio ?? 0) * 100)}
-							aria-valuemin={0}
-							aria-valuemax={100}
-						>
-							<div
-								className="progress-fill"
-								style={{ width: `${Math.round((snapshot?.progress_ratio ?? 0) * 100)}%` }}
-							/>
-						</div>
-
-						<div className="controls-row">
-							<button
-								type="button"
-								className={isRunning ? 'warn' : 'success'}
-								onClick={() => bridge.sendCommand({ command: 'toggle_start_pause' })}
-							>
-								{isRunning ? '⏸ Pause (Space)' : snapshot?.run_state === 'paused' ? '▶ Resume (Space)' : '▶ Start Show (Space)'}
-							</button>
-							<button
-								type="button"
-								onClick={() => bridge.sendCommand({ command: 'previous_segment' })}
-							>
-								⏮ Prev (P)
-							</button>
-							<button
-								type="button"
-								className="primary"
-								onClick={() => bridge.sendCommand({ command: 'next_segment' })}
-							>
-								⏭ Next (N)
-							</button>
-							<button
-								type="button"
-								onClick={() =>
-									bridge.sendCommand({ command: 'adjust_current_duration', delta_ms: -60_000 })
-								}
-							>
-								-1m
-							</button>
-							<button
-								type="button"
-								onClick={() =>
-									bridge.sendCommand({ command: 'adjust_current_duration', delta_ms: -30_000 })
-								}
-							>
-								-30s
-							</button>
-							<button
-								type="button"
-								onClick={() =>
-									bridge.sendCommand({ command: 'adjust_current_duration', delta_ms: 30_000 })
-								}
-							>
-								+30s
-							</button>
-							<button
-								type="button"
-								onClick={() =>
-									bridge.sendCommand({ command: 'adjust_current_duration', delta_ms: 60_000 })
-								}
-							>
-								+1m
-							</button>
-							<HoldButton
-								label="Reset Seg"
-								holdMs={settings?.hold_to_confirm_reset_ms ?? 600}
-								onConfirm={() => void bridge.sendCommand({ command: 'reset_segment' })}
-							/>
-							<HoldButton
-								label="Reset Show"
-								holdMs={settings?.hold_to_confirm_reset_ms ?? 600}
-								className="danger"
-								onConfirm={() => void bridge.sendCommand({ command: 'reset_show' })}
-							/>
-						</div>
-					</section>
-
-					{/* Schedule Summary + Stage Flash Message Card */}
-					<aside className="card" aria-label="Schedule Tracking and Stage Messenger">
-						<div className="grid-2" style={{ gap: '0.6rem', marginBottom: '0.8rem' }}>
-							<div>
-								<div style={{ fontSize: '0.82rem', color: 'var(--fg-muted)' }}>SHOW ELAPSED</div>
-								<div className="tabular" style={{ fontSize: '1.45rem', fontWeight: 800 }}>
-									{formatHMS(snapshot?.show_elapsed_ms ?? 0)}
+				{tab === 'rundown' ? (
+					<div className="pitwall-split">
+						{/* LEFT 62%: MASTER COUNTDOWN BAY + F1 TIMING TOWER */}
+						<div className="pitwall-primary-col">
+							<section className="timing-bay" data-state={visual} aria-label="Master Sector Countdown">
+								<div className="timing-bay-head">
+									<span className="flag-solid mono" data-tone={flagMeta.tone}>
+										<RaceFlagGlyph tone={flagMeta.tone} size={13} />
+										{flagMeta.flagLabel}
+									</span>
+									<span className="tabular mono" style={{ color: 'var(--fg-muted)', fontSize: '0.78rem' }}>
+										CUE {snapshot?.active_cue_id ?? '—'} · PLAN {formatHMS(snapshot?.segment_planned_ms ?? 0)}
+										{snapshot && snapshot.segment_adjustment_ms !== 0 && (
+											<>
+												{' '}
+												({snapshot.segment_adjustment_ms > 0 ? '+' : '-'}
+												{formatHMS(Math.abs(snapshot.segment_adjustment_ms))})
+											</>
+										)}
+										{' · '}
+										{progressPct}%
+									</span>
 								</div>
-							</div>
-							<div>
-								<div style={{ fontSize: '0.82rem', color: 'var(--fg-muted)' }}>EVENT REMAINING</div>
-								<div className="tabular" style={{ fontSize: '1.45rem', fontWeight: 800 }}>
-									{formatHMS(snapshot?.show_remaining_ms ?? 0)}
-								</div>
-							</div>
-							<div>
-								<div style={{ fontSize: '0.82rem', color: 'var(--fg-muted)' }}>PROJECTED FINISH</div>
-								<div className="tabular" style={{ fontSize: '1.25rem', fontWeight: 700 }}>
-									{snapshot?.projected_end_utc_ms
-										? formatWallClock(snapshot.projected_end_utc_ms, clockFormat)
-										: '—'}
-								</div>
-							</div>
-							<div>
-								<div style={{ fontSize: '0.82rem', color: 'var(--fg-muted)' }}>UP NEXT</div>
-								<div style={{ fontWeight: 700 }}>
-									{snapshot?.next_segment_title
-										? `[${snapshot.next_cue_id}] ${snapshot.next_segment_title}`
-										: 'End of Show'}
-								</div>
-							</div>
-						</div>
 
-						{snapshot?.active_segment_notes && (
-							<div style={{ padding: '0.55rem 0.7rem', borderRadius: '0.5rem', background: 'var(--surface-2)', fontSize: '0.88rem', marginBottom: '0.8rem' }}>
-								<strong>Active Notes:</strong> {snapshot.active_segment_notes}
-							</div>
-						)}
+								<div className="timing-bay-body">
+									<div className="countdown-row">
+										<div className="countdown-digits tabular">{countdownText}</div>
+										<div className="cue-identity">
+											<div className="cue-title">
+												{snapshot?.active_segment_title ?? 'No Segment Selected'}
+											</div>
+											{snapshot?.active_segment_speaker && (
+												<div className="cue-speaker">{snapshot.active_segment_speaker}</div>
+											)}
+										</div>
+									</div>
+								</div>
 
-						<form
-							onSubmit={(e) => {
-								e.preventDefault()
-								if (!stageMsgDraft.trim()) return
-								void bridge.setStageMessage(stageMsgDraft.trim(), stageMsgUrgent, true)
-							}}
-						>
-							<div className="field" style={{ marginBottom: '0.45rem' }}>
-								<label htmlFor="stage-msg-input">Stage Display Flash Message</label>
-								<input
-									id="stage-msg-input"
-									value={stageMsgDraft}
-									onChange={(e) => setStageMsgDraft(e.target.value)}
-									placeholder="e.g. PLEASE WRAP UP — Q&A NEXT"
+								<div
+									className="progress-strip"
+									data-state={visual}
+									role="progressbar"
+									aria-label="Segment progress"
+									aria-valuenow={progressPct}
+									aria-valuemin={0}
+									aria-valuemax={100}
+								>
+									<div className="progress-fill" style={{ width: `${progressPct}%` }} />
+									<div className="progress-checker-end checker-band" aria-hidden="true" />
+								</div>
+
+								<div className="transport-strip">
+									<div className="transport-group">
+										<button
+											type="button"
+											className={isRunning ? 'pause-btn' : 'go-btn'}
+											onClick={() => bridge.sendCommand({ command: 'toggle_start_pause' })}
+										>
+											{isRunning ? 'PAUSE [SPC]' : isPaused ? 'RESUME [SPC]' : 'GO [SPC]'}
+										</button>
+										<button
+											type="button"
+											onClick={() => bridge.sendCommand({ command: 'previous_segment' })}
+										>
+											PREV [P]
+										</button>
+										<button
+											type="button"
+											className="primary"
+											onClick={() => bridge.sendCommand({ command: 'next_segment' })}
+										>
+											NEXT [N]
+										</button>
+
+										<div className="trim-group mono" aria-label="Time Trim">
+											<button
+												type="button"
+												onClick={() =>
+													bridge.sendCommand({ command: 'adjust_current_duration', delta_ms: -60_000 })
+												}
+											>
+												-1m
+											</button>
+											<button
+												type="button"
+												onClick={() =>
+													bridge.sendCommand({ command: 'adjust_current_duration', delta_ms: -30_000 })
+												}
+											>
+												-30s
+											</button>
+											<button
+												type="button"
+												onClick={() =>
+													bridge.sendCommand({ command: 'adjust_current_duration', delta_ms: 30_000 })
+												}
+											>
+												+30s
+											</button>
+											<button
+												type="button"
+												onClick={() =>
+													bridge.sendCommand({ command: 'adjust_current_duration', delta_ms: 60_000 })
+												}
+											>
+												+1m
+											</button>
+										</div>
+									</div>
+
+									<div className="reset-guard" aria-label="Hold to Confirm Reset">
+										<HoldButton
+											label="HOLD: RST SEG"
+											holdMs={settings?.hold_to_confirm_reset_ms ?? 600}
+											onConfirm={() => void bridge.sendCommand({ command: 'reset_segment' })}
+										/>
+										<HoldButton
+											label="HOLD: RST SHOW"
+											holdMs={settings?.hold_to_confirm_reset_ms ?? 600}
+											className="danger"
+											onConfirm={() => void bridge.sendCommand({ command: 'reset_show' })}
+										/>
+									</div>
+								</div>
+							</section>
+
+							{show && (
+								<RunOfShowPanel
+									show={show}
+									activeSegmentId={snapshot?.active_segment_id ?? null}
+									skippedIds={skippedSet}
+									completedIds={completedSet}
+									projectionMap={projectionMap}
+									clockFormat={clockFormat}
+									editLocked={isEditLocked}
+									onJumpToSegment={(segment_id) =>
+										void bridge.sendCommand({ command: 'jump_to_segment', segment_id })
+									}
+									onSkipToggle={(segment_id, skipped) =>
+										void bridge.sendCommand({
+											command: skipped ? 'unskip_segment' : 'skip_segment',
+											segment_id,
+										})
+									}
+									onSaveShow={async (updated) => {
+										setShow(updated)
+										const snap = await bridge.saveShowLive(updated)
+										setSnapshot(snap)
+									}}
 								/>
+							)}
+						</div>
+
+						{/* RIGHT 38%: 16:9 MULTIVIEWER STAGE FEED + PIT-BOARD + TELEMETRY + PROTOCOL BUS */}
+						<aside className="pitwall-inspector-col" aria-label="Stage Confidence Monitor and Telemetry">
+							<div className="inspector-section">
+								<div className="section-kicker mono">
+									<span>STAGE CONFIDENCE MULTIVIEW</span>
+									<span>{syncStatus?.connected_clients ?? 0} LINK</span>
+								</div>
+								<div className="multiview-feed" data-state={visual}>
+									<div className="multiview-osd-top mono">
+										<span>DSM-1 · {flagMeta.shortLabel}</span>
+										<span>{formatWallClock(nowMs, clockFormat)}</span>
+									</div>
+									<div className="multiview-center">
+										{snapshot?.active_stage_message && (
+											<div
+												className={`multiview-flash ${snapshot.active_stage_message.urgent ? 'urgent' : ''}`}
+											>
+												{snapshot.active_stage_message.text}
+											</div>
+										)}
+										<div className="multiview-clock tabular">{countdownText}</div>
+										<div
+											className="mono"
+											style={{ fontSize: '0.7rem', color: 'var(--fg-muted)', textAlign: 'center' }}
+										>
+											{snapshot?.next_segment_title
+												? `NEXT: [${snapshot.next_cue_id ?? ''}] ${snapshot.next_segment_title}`
+												: 'CHECKERED FLAG — END'}
+										</div>
+									</div>
+									<div className="multiview-osd-bottom" data-state={visual}>
+										<div className="progress-fill" style={{ width: `${progressPct}%` }} />
+										<div className="checker-band" style={{ inlineSize: '1.2rem', marginInlineStart: 'auto' }} />
+									</div>
+								</div>
 							</div>
-							<div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-								<label className="checkbox-row" style={{ margin: 0 }}>
-									<input
-										type="checkbox"
-										checked={stageMsgUrgent}
-										onChange={(e) => setStageMsgUrgent(e.target.checked)}
-									/>
-									Urgent Red
-								</label>
-								<button type="submit" className="primary">
-									Send to Stage
-								</button>
-								<button
-									type="button"
-									onClick={() => {
-										setStageMsgDraft('')
-										void bridge.clearStageMessage()
+
+							{/* PIT-BOARD FLASH COMPOSER */}
+							<div className="inspector-section">
+								<div className="section-kicker mono">
+									<span>PIT-BOARD FLASH MESSAGE</span>
+								</div>
+								<form
+									onSubmit={(e) => {
+										e.preventDefault()
+										if (!stageMsgDraft.trim()) return
+										void bridge.setStageMessage(stageMsgDraft.trim(), stageMsgUrgent, true)
 									}}
 								>
-									Clear
-								</button>
+									<div className="field" style={{ marginBlockEnd: '0.45rem' }}>
+										<input
+											id="stage-msg-input"
+											aria-label="Stage Display Flash Message"
+											value={stageMsgDraft}
+											onChange={(e) => setStageMsgDraft(e.target.value)}
+											placeholder="Type message to presenter…"
+										/>
+									</div>
+									<div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
+										<label className="checkbox-row" style={{ margin: 0, fontSize: '0.78rem' }}>
+											<input
+												type="checkbox"
+												checked={stageMsgUrgent}
+												onChange={(e) => setStageMsgUrgent(e.target.checked)}
+											/>
+											RED FLAG
+										</label>
+										<button type="submit" className="primary" style={{ marginInlineStart: 'auto' }}>
+											FLASH
+										</button>
+										<button
+											type="button"
+											onClick={() => {
+												setStageMsgDraft('')
+												void bridge.clearStageMessage()
+											}}
+										>
+											CLEAR
+										</button>
+									</div>
+								</form>
 							</div>
-						</form>
-					</aside>
-				</div>
 
-				{/* Active Tab Panel */}
-				{tab === 'rundown' && show && (
-					<RunOfShowPanel
-						show={show}
-						activeSegmentId={snapshot?.active_segment_id ?? null}
-						skippedIds={new Set(snapshot?.skipped_segment_ids ?? [])}
-						completedIds={new Set(snapshot?.completed_segment_ids ?? [])}
-						projectionMap={projectionMap}
-						clockFormat={clockFormat}
-						editLocked={isEditLocked}
-						onJumpToSegment={(segment_id) =>
-							void bridge.sendCommand({ command: 'jump_to_segment', segment_id })
-						}
-						onSkipToggle={(segment_id, skipped) =>
-							void bridge.sendCommand({
-								command: skipped ? 'unskip_segment' : 'skip_segment',
-								segment_id,
-							})
-						}
-						onSaveShow={async (updated) => {
-							setShow(updated)
-							const snap = await bridge.saveShowLive(updated)
-							setSnapshot(snap)
-						}}
-					/>
-				)}
+							{/* TELEMETRY MATRIX + CHECKERED FINISH */}
+							<div className="telemetry-matrix">
+								<div className="telemetry-cell full">
+									<div>
+										<div className="section-kicker mono" style={{ marginBlockEnd: 0 }}>
+											PROJECTED FINISH
+										</div>
+										<div className="telemetry-val tabular">
+											{snapshot?.projected_end_utc_ms
+												? formatWallClock(snapshot.projected_end_utc_ms, clockFormat)
+												: '—'}
+										</div>
+									</div>
+									<div className="finish-checker-tab checker-band" aria-hidden="true" />
+								</div>
+								<div className="telemetry-cell">
+									<div className="section-kicker mono" style={{ marginBlockEnd: 0 }}>
+										ELAPSED
+									</div>
+									<div className="telemetry-val tabular">
+										{formatHMS(snapshot?.show_elapsed_ms ?? 0)}
+									</div>
+								</div>
+								<div className="telemetry-cell">
+									<div className="section-kicker mono" style={{ marginBlockEnd: 0 }}>
+										REMAINING
+									</div>
+									<div className="telemetry-val tabular">
+										{formatHMS(snapshot?.show_remaining_ms ?? 0)}
+									</div>
+								</div>
+							</div>
 
-				{(tab === 'inputs' || tab === 'outputs' || tab === 'diagnostics') && controlConfig && (
-					<ShowControlPanel
-						mode={tab}
-						config={controlConfig}
-						status={controlStatus}
-						inventory={inventory}
-						diagnostics={diagnostics}
-						auditEntries={auditEntries}
-						onApplyConfig={async (cfg) => {
-							setControlConfig(cfg)
-							const st = await bridge.applyControlConfig(cfg)
-							setControlStatus(st)
-							setBannerNotice('Show control settings applied.')
-						}}
-						onSetArmed={async (armed) => {
-							const st = await bridge.setOutputsArmed(armed)
-							setControlStatus(st)
-						}}
-						onSetTestMode={async (enabled) => {
-							const st = await bridge.setTestMode(enabled)
-							setControlStatus(st)
-						}}
-						onEmergencyRelease={async () => {
-							const st = await bridge.emergencyReleaseAll()
-							setControlStatus(st)
-							setBannerNotice('EMERGENCY RELEASE executed: Outputs Disarmed & DMX Released.')
-						}}
-						onTestFireMapping={async (id) => {
-							try {
-								const msg = await bridge.testFireMapping(id)
-								setBannerNotice(`Test fired: ${msg}`)
-							} catch (err) {
-								setBannerNotice(`Test fire error: ${String(err)}`)
-							}
-						}}
-						onRunDiagnostics={async (scanDmx) => {
-							const rep = await bridge.runDiagnostics(scanDmx)
-							setDiagnostics(rep)
-						}}
-						onRefreshAudit={async () => {
-							setAuditEntries(await bridge.getRecentAudit(150))
-						}}
-					/>
-				)}
+							{snapshot?.active_segment_notes && (
+								<div className="inspector-section">
+									<div className="section-kicker mono">ACTIVE CUE NOTES</div>
+									<div style={{ fontSize: '0.84rem', color: 'var(--fg)' }}>
+										{snapshot.active_segment_notes}
+									</div>
+								</div>
+							)}
 
-				{tab === 'settings' && settings && syncConfig && (
-					<SettingsAndSyncPanel
-						settings={settings}
-						shows={shows}
-						activeShowId={show?.id ?? ''}
-						actualsRuns={actualsRuns}
-						syncConfig={syncConfig}
-						syncStatus={syncStatus}
-						inventory={inventory}
-						onSaveSettings={async (next) => {
-							setSettings(next)
-							await bridge.saveSettings(next)
-						}}
-						onLoadShow={async (id) => {
-							const snap = await bridge.loadShow(id)
-							setSnapshot(snap)
-							setShow(await bridge.getShow())
-						}}
-						onDuplicateShow={async (id) => {
-							const copy = await bridge.duplicateShow(id)
-							setShows(await bridge.listShows())
-							setBannerNotice(`Duplicated show as "${copy.title}"`)
-						}}
-						onExportBundle={async () => {
-							const raw = await bridge.exportBundleJson()
-							downloadTextFile(`${show?.title ?? 'show'}.showtimer`, raw, 'application/json')
-						}}
-						onImportBundle={async (raw) => {
-							const imported = await bridge.importBundleJson(raw)
-							setShow(imported)
-							setShows(await bridge.listShows())
-							setBannerNotice(`Imported show "${imported.title}"`)
-						}}
-						onExportRundownCsv={async () => {
-							downloadTextFile('rundown.csv', await bridge.exportRundownCsv(), 'text/csv')
-						}}
-						onExportRundownMd={async () => {
-							downloadTextFile('rundown.md', await bridge.exportRundownMarkdown(), 'text/markdown')
-						}}
-						onExportActualsCsv={async () => {
-							try {
-								downloadTextFile('actuals.csv', await bridge.exportActualsCsv(), 'text/csv')
-							} catch (err) {
-								setBannerNotice(String(err))
-							}
-						}}
-						onConfigureSync={async (cfg) => {
-							setSyncConfig(cfg)
-							const st = await bridge.configureSync(cfg)
-							setSyncStatus(st)
-							setBannerNotice(`Sync configured (${cfg.role})`)
-						}}
-					/>
+							{/* SILKSCREEN PROTOCOL BUS STRIP */}
+							<div className="inspector-section" style={{ borderBlockEnd: 'none' }}>
+								<div className="section-kicker mono">
+									<span>SHOW CONTROL BUS</span>
+									<span>{outputsArmed ? 'ARMED' : 'SAFE'}</span>
+								</div>
+								<div className="protocol-matrix">
+									<SacnLogo height={20} />
+									<ArtNetLogo height={20} />
+									<CompanionLogo height={20} />
+									<OscLogo height={20} />
+								</div>
+							</div>
+						</aside>
+					</div>
+				) : (
+					<div className="subview-scroll">
+						{(tab === 'inputs' || tab === 'outputs' || tab === 'diagnostics') && controlConfig && (
+							<ShowControlPanel
+								mode={tab}
+								config={controlConfig}
+								status={controlStatus}
+								inventory={inventory}
+								diagnostics={diagnostics}
+								auditEntries={auditEntries}
+								onApplyConfig={async (cfg) => {
+									setControlConfig(cfg)
+									const st = await bridge.applyControlConfig(cfg)
+									setControlStatus(st)
+									setBannerNotice('Show control settings applied.')
+								}}
+								onSetArmed={async (armed) => {
+									const st = await bridge.setOutputsArmed(armed)
+									setControlStatus(st)
+								}}
+								onSetTestMode={async (enabled) => {
+									const st = await bridge.setTestMode(enabled)
+									setControlStatus(st)
+								}}
+								onEmergencyRelease={async () => {
+									const st = await bridge.emergencyReleaseAll()
+									setControlStatus(st)
+									setBannerNotice('EMERGENCY RELEASE executed: Outputs Disarmed & DMX Released.')
+								}}
+								onTestFireMapping={async (id) => {
+									try {
+										const msg = await bridge.testFireMapping(id)
+										setBannerNotice(`Test fired: ${msg}`)
+									} catch (err) {
+										setBannerNotice(`Test fire error: ${String(err)}`)
+									}
+								}}
+								onRunDiagnostics={async (scanDmx) => {
+									const rep = await bridge.runDiagnostics(scanDmx)
+									setDiagnostics(rep)
+								}}
+								onRefreshAudit={async () => {
+									setAuditEntries(await bridge.getRecentAudit(150))
+								}}
+							/>
+						)}
+
+						{tab === 'settings' && settings && syncConfig && (
+							<SettingsAndSyncPanel
+								settings={settings}
+								shows={shows}
+								activeShowId={show?.id ?? ''}
+								actualsRuns={actualsRuns}
+								syncConfig={syncConfig}
+								syncStatus={syncStatus}
+								inventory={inventory}
+								onSaveSettings={async (next) => {
+									setSettings(next)
+									await bridge.saveSettings(next)
+								}}
+								onLoadShow={async (id) => {
+									const snap = await bridge.loadShow(id)
+									setSnapshot(snap)
+									setShow(await bridge.getShow())
+								}}
+								onDuplicateShow={async (id) => {
+									const copy = await bridge.duplicateShow(id)
+									setShows(await bridge.listShows())
+									setBannerNotice(`Duplicated show as "${copy.title}"`)
+								}}
+								onExportBundle={async () => {
+									const raw = await bridge.exportBundleJson()
+									downloadTextFile(`${show?.title ?? 'show'}.showtimer`, raw, 'application/json')
+								}}
+								onImportBundle={async (raw) => {
+									const imported = await bridge.importBundleJson(raw)
+									setShow(imported)
+									setShows(await bridge.listShows())
+									setBannerNotice(`Imported show "${imported.title}"`)
+								}}
+								onExportRundownCsv={async () => {
+									downloadTextFile('rundown.csv', await bridge.exportRundownCsv(), 'text/csv')
+								}}
+								onExportRundownMd={async () => {
+									downloadTextFile('rundown.md', await bridge.exportRundownMarkdown(), 'text/markdown')
+								}}
+								onExportActualsCsv={async () => {
+									try {
+										downloadTextFile('actuals.csv', await bridge.exportActualsCsv(), 'text/csv')
+									} catch (err) {
+										setBannerNotice(String(err))
+									}
+								}}
+								onConfigureSync={async (cfg) => {
+									setSyncConfig(cfg)
+									const st = await bridge.configureSync(cfg)
+									setSyncStatus(st)
+									setBannerNotice(`Sync configured (${cfg.role})`)
+								}}
+							/>
+						)}
+					</div>
 				)}
 			</main>
 		</div>

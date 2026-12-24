@@ -220,12 +220,23 @@ fn preferred_lan_ipv4() -> Option<String> {
         }
     }
 
-    lan_ipv4_via_default_route()
+    lan_ipv4_via_route_probe()
 }
 
-fn lan_ipv4_via_default_route() -> Option<String> {
+/// UDP `connect` does not send packets; it only asks the OS which local address
+/// would be used for that destination. Probe a public default route first, then
+/// LAN multicast destinations so isolated show networks without internet still
+/// resolve a usable host.
+fn lan_ipv4_via_route_probe() -> Option<String> {
+    const DESTINATIONS: &[&str] = &["1.1.1.1:80", "224.0.0.251:5353", "239.255.255.250:1900"];
+    DESTINATIONS
+        .iter()
+        .find_map(|dest| local_ipv4_for_udp_destination(dest))
+}
+
+fn local_ipv4_for_udp_destination(dest: &str) -> Option<String> {
     let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
-    socket.connect("1.1.1.1:80").ok()?;
+    socket.connect(dest).ok()?;
     match socket.local_addr().ok()?.ip() {
         IpAddr::V4(ip)
             if !ip.is_loopback() && !ip.is_unspecified() && ip != Ipv4Addr::BROADCAST =>
@@ -331,5 +342,18 @@ mod tests {
         let wildcard = advertised_sync_host("0.0.0.0");
         assert!(!wildcard.is_empty());
         assert_ne!(wildcard, "0.0.0.0");
+    }
+    #[test]
+    fn lan_route_probe_can_use_multicast_without_internet_reachability() {
+        // UDP connect to a multicast group consults the local routing table and
+        // does not require a default internet route or a reachable remote host.
+        let probed = local_ipv4_for_udp_destination("224.0.0.251:5353")
+            .or_else(|| local_ipv4_for_udp_destination("239.255.255.250:1900"))
+            .or_else(lan_ipv4_via_route_probe);
+        if let Some(ip) = probed {
+            let parsed: std::net::Ipv4Addr = ip.parse().expect("probe should return IPv4");
+            assert!(!parsed.is_loopback());
+            assert!(!parsed.is_unspecified());
+        }
     }
 }

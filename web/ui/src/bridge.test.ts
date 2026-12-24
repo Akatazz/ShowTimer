@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCountdown, formatHMS, formatVariance, visualStateMeta } from './bridge'
+import { formatCountdown, formatHMS, formatVariance, raceFlagMeta, visualStateMeta } from './bridge'
 
 describe('ShowTimer UI formatting & accessibility helpers', () => {
 	it('formats countdown and positive overtime unambiguously', () => {
@@ -23,5 +23,12 @@ describe('ShowTimer UI formatting & accessibility helpers', () => {
 		])
 		expect(symbols.size).toBe(4)
 		expect(formatHMS(0)).toBe('00:00')
+	})
+
+	it('maps visual, rehearsal, and paused states to distinct race flags', () => {
+		expect(raceFlagMeta('on_track').tone).toBe('on_track')
+		expect(raceFlagMeta('overtime').flagLabel).toContain('RED FLAG')
+		expect(raceFlagMeta('on_track', true).tone).toBe('rehearsal')
+		expect(raceFlagMeta('on_track', false, true).tone).toBe('paused')
 	})
 })
