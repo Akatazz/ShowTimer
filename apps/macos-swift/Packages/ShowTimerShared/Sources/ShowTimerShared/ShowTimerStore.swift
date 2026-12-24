@@ -409,6 +409,6 @@ public final class ShowTimerStore {
     }
 
     public func exportRundownCSV() -> String {
-        backend.exportRundownCSV()
+        return backend.exportRundownCSV()
     }
 }

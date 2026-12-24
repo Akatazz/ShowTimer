@@ -8,6 +8,7 @@ license = "MIT OR Apache-2.0"
 axum = { workspace = true }
 futures-util = { workspace = true }
 mdns-sd = { workspace = true }
+network-interface = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 showtimer-core = { path = "../showtimer-core" }

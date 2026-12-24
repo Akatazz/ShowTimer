@@ -50,6 +50,20 @@ export const SettingsAndSyncPanel: React.FC<SettingsAndSyncPanelProps> = ({
 }) => {
 	const [syncDraft, setSyncDraft] = useState<SyncConfig>(syncConfig)
 	const [importText, setImportText] = useState('')
+	const [copiedStageUrl, setCopiedStageUrl] = useState(false)
+
+	const localStageUrl = (() => {
+		const raw = syncStatus?.stage_display_url
+		if (!raw) return null
+		try {
+			const parsed = new URL(raw)
+			if (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost') return null
+			parsed.hostname = '127.0.0.1'
+			return parsed.toString()
+		} catch {
+			return null
+		}
+	})()
 
 	React.useEffect(() => setSyncDraft(syncConfig), [syncConfig])
 
@@ -180,8 +194,26 @@ export const SettingsAndSyncPanel: React.FC<SettingsAndSyncPanelProps> = ({
 					<h2 style={{ marginTop: 0 }}>Multi-Device Sync &amp; Web Stage Display</h2>
 					{syncStatus?.stage_display_url && (
 						<div className="diagnostic-box ok">
-							<strong>LAN Stage Display URL:</strong>{' '}
-							<code>{syncStatus.stage_display_url}</code>
+							<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+								<strong>LAN Stage Display URL:</strong>{' '}
+								<code>{syncStatus.stage_display_url}</code>
+								<button
+									type="button"
+									onClick={() => {
+										void navigator.clipboard.writeText(syncStatus.stage_display_url ?? '').then(() => {
+											setCopiedStageUrl(true)
+											window.setTimeout(() => setCopiedStageUrl(false), 1600)
+										})
+									}}
+								>
+									{copiedStageUrl ? 'Copied' : 'Copy URL'}
+								</button>
+							</div>
+							{localStageUrl && (
+								<div style={{ fontSize: '0.84rem', marginTop: '0.25rem' }}>
+									This PC: <code>{localStageUrl}</code>
+								</div>
+							)}
 							<div style={{ fontSize: '0.84rem', color: 'var(--fg-muted)', marginTop: '0.2rem' }}>
 								Open on any stage iPad, DSM monitor, or browser · Connected clients: {syncStatus.connected_clients}
 								{syncStatus.leader_connected && ` · Leader Offset: ${syncStatus.clock_offset_ms}ms (RTT ${syncStatus.rtt_ms}ms)`}

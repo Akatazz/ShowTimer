@@ -50,6 +50,7 @@ pub fn open_stage_display(
     app: &AppHandle,
     monitor_index: Option<usize>,
     fullscreen: bool,
+    stage_url: Option<String>,
 ) -> Result<(), String> {
     let target_pos = if let Some(idx) = monitor_index {
         list_monitors(app)?
@@ -71,14 +72,16 @@ pub fn open_stage_display(
         return Ok(());
     }
 
-    let mut builder = WebviewWindowBuilder::new(
-        app,
-        "stage-display",
-        WebviewUrl::App("index.html#stage".into()),
-    )
-    .title("ShowTimer — Stage Display")
-    .decorations(!fullscreen)
-    .inner_size(1280.0, 720.0);
+    let webview_url = match stage_url {
+        Some(url) => {
+            WebviewUrl::External(url.parse().map_err(|e| format!("invalid stage URL: {e}"))?)
+        }
+        None => WebviewUrl::App("index.html#stage".into()),
+    };
+    let mut builder = WebviewWindowBuilder::new(app, "stage-display", webview_url)
+        .title("ShowTimer — Stage Display")
+        .decorations(!fullscreen)
+        .inner_size(1280.0, 720.0);
 
     if let Some(pos) = target_pos {
         builder = builder.position(pos.x as f64, pos.y as f64);

@@ -374,6 +374,15 @@ export const App: React.FC = () => {
 							<div style={{ color: 'var(--fg-muted)' }}>{snapshot.active_segment_speaker}</div>
 						)}
 
+						<div style={{ color: 'var(--fg-muted)', fontSize: '0.92rem' }}>
+							Show remaining {formatHMS(snapshot?.show_remaining_ms ?? 0)}
+							{' · '}
+							Next:{' '}
+							{snapshot?.next_segment_title
+								? `[${snapshot.next_cue_id ?? ''}] ${snapshot.next_segment_title}`
+								: 'End of Show'}
+						</div>
+
 						<div
 							className="progress-track"
 							role="progressbar"

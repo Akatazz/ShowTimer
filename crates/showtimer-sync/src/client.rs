@@ -72,8 +72,16 @@ impl FollowerSyncClient {
                             requested_role,
                             auth_token: auth_token.clone(),
                         };
-                        if let Ok(txt) = serde_json::to_string(&hello) {
-                            let _ = ws_tx.send(Message::Text(txt.into())).await;
+                        let hello_sent = match serde_json::to_string(&hello) {
+                            Ok(txt) => ws_tx.send(Message::Text(txt.into())).await.is_ok(),
+                            Err(err) => {
+                                warn!("sync hello serialize failed: {err}");
+                                false
+                            }
+                        };
+                        if !hello_sent {
+                            conn_bg.store(false, Ordering::SeqCst);
+                            continue;
                         }
 
                         let mut ping_timer = tokio::time::interval(Duration::from_secs(3));
@@ -86,16 +94,30 @@ impl FollowerSyncClient {
                                         seq,
                                         client_send_ms: local_engine.clock().wall_utc_ms(),
                                     };
-                                    if let Ok(txt) = serde_json::to_string(&ping)
-                                        && ws_tx.send(Message::Text(txt.into())).await.is_err() {
+                                    match serde_json::to_string(&ping) {
+                                        Ok(txt) => {
+                                            if ws_tx.send(Message::Text(txt.into())).await.is_err() {
+                                                break;
+                                            }
+                                        }
+                                        Err(err) => {
+                                            warn!("sync ping serialize failed: {err}");
                                             break;
                                         }
+                                    }
                                 }
                                 Some(out_msg) = outbound_rx.recv() => {
-                                    if let Ok(txt) = serde_json::to_string(&out_msg)
-                                        && ws_tx.send(Message::Text(txt.into())).await.is_err() {
+                                    match serde_json::to_string(&out_msg) {
+                                        Ok(txt) => {
+                                            if ws_tx.send(Message::Text(txt.into())).await.is_err() {
+                                                break;
+                                            }
+                                        }
+                                        Err(err) => {
+                                            warn!("sync outbound serialize failed: {err}");
                                             break;
                                         }
+                                    }
                                 }
                                 incoming = ws_rx.next() => {
                                     let Some(Ok(msg)) = incoming else {

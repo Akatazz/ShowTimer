@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use showtimer_core::export::format_duration_hms;
 use showtimer_core::{ShowEngine, TimerSnapshot};
 use tokio::sync::{mpsc, watch};
+use tracing::warn;
 
 use crate::adapters::{InboundControlAction, parse_named_command};
 use crate::safety::SafetyController;
@@ -144,6 +145,12 @@ pub fn build_companion_payload(
     }
 }
 
+/// Serializes a WebSocket JSON payload. Callers must treat `Err` as a hard
+/// connection failure so a bad payload cannot leave the send loop spinning.
+fn encode_ws_text<T: Serialize>(value: &T) -> Result<String, serde_json::Error> {
+    serde_json::to_string(value)
+}
+
 #[derive(Clone)]
 struct CompanionRouteState {
     engine: Arc<ShowEngine>,
@@ -232,18 +239,33 @@ async fn handle_companion_ws(socket: WebSocket, state: CompanionRouteState) {
 
     // Push immediate state upon connection
     let init = build_companion_payload(&state.engine.snapshot(), &state.safety);
-    if let Ok(txt) = serde_json::to_string(&init) {
-        let _ = sender.send(Message::Text(txt.into())).await;
+    match encode_ws_text(&init) {
+        Ok(txt) => {
+            if sender.send(Message::Text(txt.into())).await.is_err() {
+                return;
+            }
+        }
+        Err(err) => {
+            warn!("companion initial state serialize failed: {err}");
+            return;
+        }
     }
 
     loop {
         tokio::select! {
             _ = tick.tick() => {
                 let payload = build_companion_payload(&state.engine.snapshot(), &state.safety);
-                if let Ok(txt) = serde_json::to_string(&payload)
-                    && sender.send(Message::Text(txt.into())).await.is_err() {
+                match encode_ws_text(&payload) {
+                    Ok(txt) => {
+                        if sender.send(Message::Text(txt.into())).await.is_err() {
+                            break;
+                        }
+                    }
+                    Err(err) => {
+                        warn!("companion state serialize failed: {err}");
                         break;
                     }
+                }
             }
             msg = receiver.next() => {
                 let Some(Ok(msg)) = msg else { break; };
@@ -281,4 +303,34 @@ pub async fn spawn_companion_server(
             .await;
     });
     Ok(addr)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use showtimer_core::ShowPlan;
+
+    #[test]
+    fn companion_payload_serializes_to_json() {
+        let engine = ShowEngine::new(ShowPlan::sample_live_event(1_700_000_000_000));
+        let safety = SafetyController::new(true, true);
+        let payload = build_companion_payload(&engine.snapshot(), &safety);
+        let txt = encode_ws_text(&payload).expect("companion payload should serialize");
+        assert!(txt.contains("companion_state"));
+        assert!(txt.contains("show_title"));
+    }
+
+    #[test]
+    fn encode_ws_text_errors_when_serialize_fails() {
+        struct FailSerialize;
+        impl Serialize for FailSerialize {
+            fn serialize<S>(&self, _serializer: S) -> Result<S::Ok, S::Error>
+            where
+                S: serde::Serializer,
+            {
+                Err(serde::ser::Error::custom("forced serialization failure"))
+            }
+        }
+        assert!(encode_ws_text(&FailSerialize).is_err());
+    }
 }
