@@ -102,7 +102,6 @@ impl FollowerSyncClient {
                                         }
                                         Err(err) => {
                                             warn!("sync ping serialize failed: {err}");
-                                            break;
                                         }
                                     }
                                 }
@@ -115,7 +114,6 @@ impl FollowerSyncClient {
                                         }
                                         Err(err) => {
                                             warn!("sync outbound serialize failed: {err}");
-                                            break;
                                         }
                                     }
                                 }

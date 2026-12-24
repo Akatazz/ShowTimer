@@ -316,20 +316,27 @@ fn close_stage_display_window(app: AppHandle) -> Result<(), String> {
 }
 
 fn resolve_stage_dist_dir() -> Option<PathBuf> {
+    stage_dist_candidates()
+        .into_iter()
+        .find(|path| path.join("index.html").is_file())
+}
+
+/// Candidate Stage Display asset roots, independent of the process working directory.
+/// Production installs look next to the executable; development builds also walk
+/// ancestors of the binary and the compile-time crate manifest path.
+fn stage_dist_candidates() -> Vec<PathBuf> {
     let mut candidates = Vec::new();
     if let Ok(exe) = std::env::current_exe()
         && let Some(parent) = exe.parent()
     {
         candidates.push(parent.join("stage-dist"));
+        candidates.push(parent.join("resources").join("stage-dist"));
+        for ancestor in parent.ancestors() {
+            candidates.push(ancestor.join("web").join("ui").join("dist"));
+        }
     }
     candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../web/ui/dist"));
-    if let Ok(cwd) = std::env::current_dir() {
-        candidates.push(cwd.join("web/ui/dist"));
-        candidates.push(cwd.join("web").join("ui").join("dist"));
-    }
     candidates
-        .into_iter()
-        .find(|path| path.join("index.html").is_file())
 }
 
 pub fn run() {
@@ -490,4 +497,28 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running ShowTimer Windows application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stage_dist_candidates_are_independent_of_cwd() {
+        let candidates = stage_dist_candidates();
+        assert!(!candidates.is_empty());
+        for candidate in &candidates {
+            assert!(
+                candidate.is_absolute(),
+                "stage dist candidate must be absolute so lookup does not depend on CWD: {}",
+                candidate.display()
+            );
+        }
+        assert!(
+            candidates
+                .iter()
+                .any(|path| path.ends_with("stage-dist") || path.ends_with("dist")),
+            "expected executable-relative or manifest-relative dist candidates"
+        );
+    }
 }

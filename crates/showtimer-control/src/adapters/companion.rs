@@ -145,8 +145,10 @@ pub fn build_companion_payload(
     }
 }
 
-/// Serializes a WebSocket JSON payload. Callers must treat `Err` as a hard
-/// connection failure so a bad payload cannot leave the send loop spinning.
+/// Serializes a WebSocket JSON payload.
+/// Callers should skip a failed tick rather than drop the socket: these
+/// snapshots are rebuilt on the next interval, and a transient encode error
+/// should not disconnect Companion controllers mid-show.
 fn encode_ws_text<T: Serialize>(value: &T) -> Result<String, serde_json::Error> {
     serde_json::to_string(value)
 }
@@ -263,7 +265,6 @@ async fn handle_companion_ws(socket: WebSocket, state: CompanionRouteState) {
                     }
                     Err(err) => {
                         warn!("companion state serialize failed: {err}");
-                        break;
                     }
                 }
             }
