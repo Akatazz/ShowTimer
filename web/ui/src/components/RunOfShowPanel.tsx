@@ -112,42 +112,42 @@ export const RunOfShowPanel: React.FC<RunOfShowPanelProps> = ({
 	const groupNameMap = new Map(show.groups.map((g) => [g.id, g.title]))
 
 	return (
-		<section className="card" aria-labelledby="ros-heading">
-			<div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.85rem' }}>
-				<div>
-					<h2 id="ros-heading" style={{ margin: 0 }}>Run of Show</h2>
-					<p style={{ margin: '0.2rem 0 0', color: 'var(--fg-muted)', fontSize: '0.9rem' }}>
-						{editLocked
-							? 'Live Edit Lock is ON — reorder and delete are protected against accidental taps.'
-							: 'Drag rows or use arrow buttons to reorder cues. Click any cue to jump or edit.'}
-					</p>
+		<section className="tower-pane" aria-labelledby="ros-heading">
+			<div className="tower-toolbar">
+				<div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+					<span className="checker-micro" aria-hidden="true" />
+					<h2 id="ros-heading" className="mono" style={{ margin: 0, fontSize: '0.78rem', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+						TIMING TOWER · {show.segments.length} SECTORS
+					</h2>
+					{editLocked && <span className="pill mono">LOCKED</span>}
 				</div>
-				<div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+				<div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
 					<input
 						type="text"
 						value={newGroupName}
 						disabled={editLocked}
 						onChange={(e) => setNewGroupName(e.target.value)}
-						placeholder="New group name…"
+						placeholder="New group…"
 						aria-label="New segment group title"
+						style={{ inlineSize: '10rem' }}
 					/>
 					<button type="button" disabled={editLocked || !newGroupName.trim()} onClick={addGroup}>
-						+ Group
+						+ GRP
 					</button>
 					<button type="button" className="primary" disabled={editLocked} onClick={addSegment}>
-						+ Add Segment
+						+ SECTOR
 					</button>
 				</div>
 			</div>
 
-			<div className="table-wrap">
+			<div className="tower-scroll">
 				<table className="data-table">
-					<caption>Show rundown segments, timing modes, projected times, and live controls</caption>
+					<caption>Show timing tower sectors, timing modes, projected windows, and live triggers</caption>
 					<thead>
 						<tr>
-							<th scope="col">Cue</th>
+							<th scope="col">Sector</th>
 							<th scope="col">Group</th>
-							<th scope="col">Segment &amp; Notes</th>
+							<th scope="col">Segment &amp; Cue Notes</th>
 							<th scope="col">Mode</th>
 							<th scope="col">Planned</th>
 							<th scope="col">Projected Window</th>
@@ -225,6 +225,7 @@ export const RunOfShowPanel: React.FC<RunOfShowPanelProps> = ({
 											</button>
 											<button
 												type="button"
+												disabled={editLocked}
 												aria-label={`${isSkipped ? 'Unskip' : 'Skip'} cue ${seg.cue_id}`}
 												onClick={() => onSkipToggle(seg.id, isSkipped)}
 											>

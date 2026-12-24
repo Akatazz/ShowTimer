@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.showtimer.app",
   "build": {
-    "beforeDevCommand": "npm --prefix ../../web/ui run dev",
+    "beforeDevCommand": "npm --prefix ../../../web/ui run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm --prefix ../../web/ui run build",
+    "beforeBuildCommand": "npm --prefix ../../../web/ui run build",
     "frontendDist": "../../../web/ui/dist"
   },
   "app": {

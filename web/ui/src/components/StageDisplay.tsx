@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { formatCountdown, formatHMS, formatVariance, formatWallClock, visualStateMeta } from '../bridge'
+import { formatCountdown, formatHMS, formatVariance, formatWallClock, raceFlagMeta } from '../bridge'
+import { LumosMark } from './LumosMark'
+import { RaceFlagGlyph } from './ShowTimerSymbols'
 import type { AppSettings, StageLayout, TimerSnapshot } from '../types'
 
 interface StageDisplayProps {
@@ -18,7 +20,6 @@ export const StageDisplay: React.FC<StageDisplayProps> = ({ snapshot, settings, 
 		return () => window.clearInterval(id)
 	}, [])
 
-	// Discreet vibration feedback on mobile/tablet Stage Displays when crossing warning/overtime
 	useEffect(() => {
 		if (!snapshot || !settings.vibration_enabled || !('vibrate' in navigator)) return
 		if (snapshot.visual_state === 'near_end') navigator.vibrate(120)
@@ -27,9 +28,12 @@ export const StageDisplay: React.FC<StageDisplayProps> = ({ snapshot, settings, 
 	}, [snapshot?.visual_state, settings.vibration_enabled])
 
 	const state = snapshot?.visual_state ?? 'on_track'
-	const meta = visualStateMeta(state)
+	const isRehearsal = Boolean(snapshot?.rehearsal_mode)
+	const isPaused = snapshot?.run_state === 'paused'
+	const flagMeta = raceFlagMeta(state, isRehearsal, isPaused)
 	const variance = formatVariance(snapshot?.schedule_variance_ms ?? 0)
 	const upcoming = snapshot?.projection.entries.filter((e) => e.status === 'pending').slice(0, 3) ?? []
+	const pct = Math.min(100, Math.max(0, Math.round((snapshot?.progress_ratio ?? 0) * 100)))
 
 	return (
 		<main
@@ -37,29 +41,37 @@ export const StageDisplay: React.FC<StageDisplayProps> = ({ snapshot, settings, 
 			data-state={state}
 			onMouseMove={() => setShowBar(true)}
 			onClick={() => setShowBar((v) => !v)}
-			aria-label="Stage Display"
+			aria-label="Lumos ShowTimer Stage Display"
 		>
-			<header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-				<div style={{ fontSize: 'clamp(1rem, 0.8rem + 1.4vmin, 2rem)', fontWeight: 700 }}>
-					{snapshot?.show_title ?? 'ShowTimer Stage Display'}
-					{snapshot?.rehearsal_mode && (
-						<span className="pill rehearsal" style={{ marginLeft: '0.75rem' }}>
-							REHEARSAL {snapshot.rehearsal_speed}x
-						</span>
+			<header className="stage-top-strip">
+				<div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', flexWrap: 'wrap' }}>
+					<LumosMark size={24} />
+					<span style={{ fontSize: 'clamp(1rem, 0.8rem + 1.2vmin, 1.8rem)', fontWeight: 800 }}>
+						{snapshot?.show_title ?? 'Stage Confidence Monitor'}
+					</span>
+					{isRehearsal && (
+						<span className="pill rehearsal mono">REHEARSAL {snapshot?.rehearsal_speed}x</span>
 					)}
 				</div>
 
-				<div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-					<span className="pill" style={{ fontSize: 'clamp(0.9rem, 0.7rem + 1.2vmin, 1.5rem)' }}>
-						<span aria-hidden="true">{meta.symbol}</span> {meta.label}
+				<div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+					<span
+						className="flag-solid mono"
+						data-tone={flagMeta.tone}
+						style={{ fontSize: 'clamp(0.85rem, 0.65rem + 1.1vmin, 1.35rem)', padding: '0.3rem 0.75rem' }}
+					>
+						<RaceFlagGlyph tone={flagMeta.tone} size={18} /> {flagMeta.flagLabel}
 					</span>
-					<span className="tabular" style={{ fontSize: 'clamp(1.1rem, 0.8rem + 1.6vmin, 2.2rem)', fontWeight: 700 }}>
+					<span
+						className="master-clock tabular mono"
+						style={{ fontSize: 'clamp(1.1rem, 0.8rem + 1.5vmin, 2rem)' }}
+					>
 						{formatWallClock(nowMs, settings.clock_format)}
 					</span>
 				</div>
 			</header>
 
-			<section style={{ my: 'auto' } as React.CSSProperties}>
+			<section className="stage-center">
 				{snapshot?.active_stage_message && (
 					<div
 						role="alert"
@@ -76,13 +88,19 @@ export const StageDisplay: React.FC<StageDisplayProps> = ({ snapshot, settings, 
 				</div>
 
 				{layout !== 'minimal' && (
-					<div style={{ textAlign: 'center', marginTop: '0.75rem' }}>
-						<h1 style={{ margin: 0, fontSize: 'calc(clamp(1.5rem, 1rem + 3vmin, 3.6rem) * var(--stage-scale))' }}>
+					<div style={{ textAlign: 'center', marginBlockStart: '0.65rem' }}>
+						<h1 style={{ margin: 0, fontSize: 'calc(clamp(1.5rem, 1rem + 3vmin, 3.5rem) * var(--stage-scale))' }}>
 							{snapshot?.active_cue_id ? `[${snapshot.active_cue_id}] ` : ''}
-							{snapshot?.active_segment_title ?? 'Ready'}
+							{snapshot?.active_segment_title ?? 'Ready on Grid'}
 						</h1>
 						{snapshot?.active_segment_speaker && (
-							<p style={{ margin: '0.35rem 0 0', fontSize: 'clamp(1.1rem, 0.8rem + 1.5vmin, 2rem)', color: 'var(--fg-muted)' }}>
+							<p
+								style={{
+									margin: '0.35rem 0 0',
+									fontSize: 'clamp(1.1rem, 0.8rem + 1.5vmin, 2rem)',
+									color: 'var(--fg-muted)',
+								}}
+							>
 								{snapshot.active_segment_speaker}
 							</p>
 						)}
@@ -90,36 +108,69 @@ export const StageDisplay: React.FC<StageDisplayProps> = ({ snapshot, settings, 
 				)}
 
 				{layout === 'backstage' && upcoming.length > 0 && (
-					<div style={{ marginTop: '1.5rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(14rem, 1fr))', gap: '0.75rem' }}>
+					<div
+						style={{
+							marginBlockStart: '1.5rem',
+							inlineSize: '100%',
+							display: 'grid',
+							gridTemplateColumns: 'repeat(auto-fit, minmax(14rem, 1fr))',
+							gap: '0.75rem',
+						}}
+					>
 						{upcoming.map((entry) => (
 							<div key={entry.segment_id} className="card">
-								<div style={{ fontSize: '0.85rem', color: 'var(--fg-muted)' }}>
-									UP NEXT · Cue {entry.cue_id} · {formatHMS(entry.effective_duration_ms)}
+								<div className="mono" style={{ fontSize: '0.8rem', color: 'var(--fg-muted)' }}>
+									NEXT SECTOR · {entry.cue_id} · {formatHMS(entry.effective_duration_ms)}
 								</div>
-								<div style={{ fontWeight: 700, fontSize: '1.15rem' }}>{entry.title}</div>
+								<div style={{ fontWeight: 800, fontSize: '1.15rem', marginBlockStart: '0.2rem' }}>
+									{entry.title}
+								</div>
 							</div>
 						))}
 					</div>
 				)}
 			</section>
 
-			<footer>
-				<div className="progress-track" role="progressbar" aria-valuenow={Math.round((snapshot?.progress_ratio ?? 0) * 100)} aria-valuemin={0} aria-valuemax={100}>
-					<div className="progress-fill" style={{ width: `${Math.round((snapshot?.progress_ratio ?? 0) * 100)}%` }} />
+			<footer className="stage-footer-bar">
+				<div
+					className="progress-strip"
+					data-state={state}
+					style={{ blockSize: '0.9rem' }}
+					role="progressbar"
+					aria-valuenow={pct}
+					aria-valuemin={0}
+					aria-valuemax={100}
+				>
+					<div className="progress-fill" style={{ width: `${pct}%` }} />
+					<div className="progress-checker-end checker-band" style={{ inlineSize: '2.4rem' }} aria-hidden="true" />
 				</div>
 
-				<div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', fontSize: 'clamp(1rem, 0.75rem + 1.4vmin, 1.9rem)', fontWeight: 600 }} className="tabular">
+				<div
+					style={{
+						display: 'flex',
+						justifyContent: 'space-between',
+						alignItems: 'center',
+						flexWrap: 'wrap',
+						gap: '1rem',
+						fontSize: 'clamp(1rem, 0.75rem + 1.3vmin, 1.75rem)',
+						fontWeight: 700,
+					}}
+					className="tabular"
+				>
 					<div>
 						{snapshot?.next_segment_title
-							? `Next: [${snapshot.next_cue_id ?? ''}] ${snapshot.next_segment_title}`
-							: 'End of Run of Show'}
+							? `UP NEXT: [${snapshot.next_cue_id ?? ''}] ${snapshot.next_segment_title}`
+							: 'CHECKERED FLAG — END OF SHOW'}
 					</div>
-					<div>Event Left: {formatHMS(snapshot?.show_remaining_ms ?? 0)}</div>
-					<div className={`pill ${variance.kind}`}>{variance.label}</div>
+					<div className="mono">EVENT LEFT: {formatHMS(snapshot?.show_remaining_ms ?? 0)}</div>
+					<div className={`delta-block mono ${variance.kind}`}>SHOW {variance.label}</div>
 				</div>
 
 				{showBar && (
-					<div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.85rem', justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>
+					<div
+						style={{ display: 'flex', gap: '0.45rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}
+						onClick={(e) => e.stopPropagation()}
+					>
 						{(['presenter', 'minimal', 'backstage'] as StageLayout[]).map((mode) => (
 							<button
 								key={mode}
@@ -141,7 +192,7 @@ export const StageDisplay: React.FC<StageDisplayProps> = ({ snapshot, settings, 
 						)}
 						{onExitStage && (
 							<button type="button" onClick={onExitStage}>
-								Return to Operator
+								Return to Pit Wall
 							</button>
 						)}
 					</div>

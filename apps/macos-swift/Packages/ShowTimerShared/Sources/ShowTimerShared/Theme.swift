@@ -14,16 +14,17 @@ public struct ShowTimerPalette: Sendable {
     public static func forMode(_ mode: ColorSafeMode) -> ShowTimerPalette {
         switch mode {
         case .standard:
+            // LUMOS × ShowTimer Pit-Wall Telemetry Palette (Pitch Obsidian + Race Flags)
             return ShowTimerPalette(
-                background: Color(red: 0.04, green: 0.06, blue: 0.09),
-                surface: Color(red: 0.09, green: 0.12, blue: 0.17),
-                foreground: Color(red: 0.97, green: 0.98, blue: 1.0),
-                secondaryText: Color(red: 0.65, green: 0.72, blue: 0.82),
-                onTrack: Color(red: 0.13, green: 0.77, blue: 0.37),
-                nearEnd: Color(red: 0.96, green: 0.62, blue: 0.04),
-                wrap: Color(red: 0.98, green: 0.45, blue: 0.09),
-                overtime: Color(red: 0.94, green: 0.27, blue: 0.27),
-                overtimeBg: Color(red: 0.22, green: 0.03, blue: 0.05)
+                background: Color(red: 0.012, green: 0.020, blue: 0.031),
+                surface: Color(red: 0.039, green: 0.059, blue: 0.090),
+                foreground: Color(red: 0.973, green: 0.980, blue: 0.988),
+                secondaryText: Color(red: 0.620, green: 0.690, blue: 0.780),
+                onTrack: Color(red: 0.063, green: 0.725, blue: 0.506),
+                nearEnd: Color(red: 0.918, green: 0.702, blue: 0.031),
+                wrap: Color(red: 0.976, green: 0.451, blue: 0.086),
+                overtime: Color(red: 0.937, green: 0.267, blue: 0.267),
+                overtimeBg: Color(red: 0.137, green: 0.024, blue: 0.039)
             )
         case .highContrast:
             return ShowTimerPalette(

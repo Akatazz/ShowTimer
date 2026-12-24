@@ -343,7 +343,6 @@ mod tests {
         assert!(!wildcard.is_empty());
         assert_ne!(wildcard, "0.0.0.0");
     }
-
     #[test]
     fn lan_route_probe_can_use_multicast_without_internet_reachability() {
         // UDP connect to a multicast group consults the local routing table and

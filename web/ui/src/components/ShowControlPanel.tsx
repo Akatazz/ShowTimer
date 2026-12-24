@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { HoldButton } from './HoldButton'
+import { ArtNetLogo, CompanionLogo, MidiLogo, OscLogo, SacnLogo } from './ShowTimerSymbols'
 import type {
 	AuditEntry,
 	ControlStatusSnapshot,
@@ -103,7 +104,10 @@ export const ShowControlPanel: React.FC<ShowControlPanelProps> = ({
 				<div className="grid-2">
 					{/* OSC Input */}
 					<div className="card">
-						<h3 style={{ marginTop: 0 }}>OSC Server (UDP Input &amp; Two-Way Feedback)</h3>
+						<div className="protocol-card-header">
+							<h3 style={{ margin: 0 }}>OSC Server (UDP Input &amp; Feedback)</h3>
+							<OscLogo height={22} />
+						</div>
 						<div className="checkbox-row">
 							<input
 								id="osc-in-en"
@@ -199,7 +203,10 @@ export const ShowControlPanel: React.FC<ShowControlPanelProps> = ({
 
 					{/* Bitfocus Companion */}
 					<div className="card">
-						<h3 style={{ marginTop: 0 }}>Bitfocus Companion Integration</h3>
+						<div className="protocol-card-header">
+							<h3 style={{ margin: 0 }}>Bitfocus Companion Integration</h3>
+							<CompanionLogo height={22} />
+						</div>
 						<div className="checkbox-row">
 							<input
 								id="comp-en"
@@ -259,7 +266,10 @@ export const ShowControlPanel: React.FC<ShowControlPanelProps> = ({
 
 					{/* MIDI / MSC Input */}
 					<div className="card">
-						<h3 style={{ marginTop: 0 }}>MIDI &amp; MIDI Show Control (MSC) Input</h3>
+						<div className="protocol-card-header">
+							<h3 style={{ margin: 0 }}>MIDI &amp; MIDI Show Control (MSC)</h3>
+							<MidiLogo height={22} />
+						</div>
 						<div className="checkbox-row">
 							<input
 								id="midi-in-en"
@@ -441,11 +451,11 @@ export const ShowControlPanel: React.FC<ShowControlPanelProps> = ({
 		return (
 			<section aria-labelledby="outputs-heading" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
 				{/* Safety Master Gate Banner */}
-				<div className="card" style={{ borderColor: armed ? 'var(--overtime)' : 'var(--border)', borderWidth: 2 }}>
+				<div className="card" style={{ borderColor: armed ? 'var(--lumos-cyan)' : 'var(--border)', borderWidth: 2 }}>
 					<div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.85rem' }}>
 						<div>
 							<h2 id="outputs-heading" style={{ margin: 0 }}>
-								Cue &amp; Data Outputs — Safety Gate
+								Cue &amp; Data Outputs — Bus Safety Gate
 							</h2>
 							<p style={{ margin: '0.2rem 0 0', color: 'var(--fg-muted)' }}>
 								Outbound lighting (Art-Net / sACN), OSC, MIDI/MSC, Webhooks, TCP/UDP, and Relays reacting to timer events.
@@ -454,10 +464,10 @@ export const ShowControlPanel: React.FC<ShowControlPanelProps> = ({
 						<div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
 							<button
 								type="button"
-								className={armed ? 'danger' : 'success'}
+								className={armed ? 'armed-btn' : 'success'}
 								onClick={() => onSetArmed(!armed)}
 							>
-								{armed ? '● OUTPUTS ARMED (Click to Disarm)' : '○ Outputs Disarmed (Click to Arm)'}
+								{armed ? '⚡ BUS ARMED (Click to Disarm)' : '○ Bus Disarmed (Click to Arm)'}
 							</button>
 							<button
 								type="button"
@@ -482,7 +492,13 @@ export const ShowControlPanel: React.FC<ShowControlPanelProps> = ({
 				<div className="grid-2">
 					{/* Art-Net 4 */}
 					<div className="card">
-						<h3 style={{ marginTop: 0 }}>Art-Net 4 Lighting Output</h3>
+						<div className="protocol-card-header">
+							<h3 style={{ margin: 0 }}>Art-Net™ 4 Lighting Output</h3>
+							<ArtNetLogo height={24} />
+						</div>
+						<p style={{ margin: '0 0 0.65rem', fontSize: '0.74rem', color: 'var(--fg-muted)' }}>
+							Art-Net™ Designed by and Copyright Artistic Licence Engineering Ltd.
+						</p>
 						<div className="checkbox-row">
 							<input
 								id="artnet-en"
@@ -590,7 +606,10 @@ export const ShowControlPanel: React.FC<ShowControlPanelProps> = ({
 
 					{/* sACN / ANSI E1.31 */}
 					<div className="card">
-						<h3 style={{ marginTop: 0 }}>sACN (ANSI E1.31) Lighting Output</h3>
+						<div className="protocol-card-header">
+							<h3 style={{ margin: 0 }}>sACN (ANSI E1.31) Lighting Output</h3>
+							<SacnLogo height={24} />
+						</div>
 						<div className="checkbox-row">
 							<input
 								id="sacn-en"

@@ -71,6 +71,29 @@ export function visualStateMeta(state: VisualState): { label: string; symbol: st
 	}
 }
 
+export function raceFlagMeta(
+	state: VisualState,
+	rehearsal = false,
+	paused = false,
+): { flagLabel: string; shortLabel: string; symbol: string; tone: string } {
+	if (rehearsal) {
+		return { flagLabel: 'PURPLE SECTOR · REHEARSAL', shortLabel: 'REHEARSAL', symbol: '◈', tone: 'rehearsal' }
+	}
+	if (paused) {
+		return { flagLabel: 'SAFETY CAR · HOLD', shortLabel: 'PAUSED', symbol: '⏸', tone: 'paused' }
+	}
+	switch (state) {
+		case 'on_track':
+			return { flagLabel: 'GREEN FLAG · ON TRACK', shortLabel: 'GREEN FLAG', symbol: '▶', tone: 'on_track' }
+		case 'near_end':
+			return { flagLabel: 'YELLOW FLAG · NEAR END', shortLabel: 'CAUTION', symbol: '▲', tone: 'near_end' }
+		case 'wrap':
+			return { flagLabel: 'FINAL LAP · WRAP NOW', shortLabel: 'FINAL LAP', symbol: '⚑', tone: 'wrap' }
+		case 'overtime':
+			return { flagLabel: 'RED FLAG · OVERTIME', shortLabel: 'RED FLAG', symbol: '✕', tone: 'overtime' }
+	}
+}
+
 export interface AlertNotificationPayload {
 	alert_id: string
 	label: string
