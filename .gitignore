@@ -1,0 +1,35 @@
+# Rust / Cargo
+/target/
+**/target/
+**/*.rs.bk
+Cargo.lock
+
+# Node / Web UI / Companion
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.vite/
+*.tsbuildinfo
+
+# Tauri
+apps/windows-tauri/src-tauri/gen/
+apps/windows-tauri/src-tauri/target/
+
+# Apple / Swift / Xcode
+apps/macos-swift/.build/
+apps/macos-swift/.swiftpm/
+apps/macos-swift/DerivedData/
+apps/macos-swift/Packages/ShowTimerCoreKit/ShowTimerCore.xcframework/
+apps/macos-swift/Packages/ShowTimerCoreKit/Sources/ShowTimerCoreKit/showtimer_ffi.swift
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+.DS_Store
+
+# Local runtime databases & logs
+*.db
+*.db-shm
+*.db-wal
+*.log
+.env
+.env.local

@@ -1,0 +1,24 @@
+[package]
+name = "showtimer-windows"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "showtimer_windows_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+showtimer-control = { path = "../../../crates/showtimer-control" }
+showtimer-core = { path = "../../../crates/showtimer-core" }
+showtimer-sync = { path = "../../../crates/showtimer-sync" }
+tauri = { version = "2", features = [] }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }

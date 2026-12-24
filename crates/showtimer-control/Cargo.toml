@@ -1,0 +1,24 @@
+[package]
+name = "showtimer-control"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+artnet_protocol = { workspace = true }
+axum = { workspace = true }
+chrono = { workspace = true }
+futures-util = { workspace = true }
+midir = { workspace = true }
+network-interface = { workspace = true }
+reqwest = { workspace = true }
+rosc = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serialport = { workspace = true }
+showtimer-core = { path = "../showtimer-core" }
+socket2 = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }

@@ -1,0 +1,54 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows-build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build and test Web UI (Tauri frontend + embedded Stage Display)
+        working-directory: web/ui
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Build and test Bitfocus Companion module
+        working-directory: integrations/companion-module-showtimer
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+
+      - name: Build Windows Tauri binary
+        run: cargo build -p showtimer-windows

@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/showtimer-core",
+    "crates/showtimer-sync",
+    "crates/showtimer-control",
+    "crates/showtimer-ffi",
+    "apps/windows-tauri/src-tauri",
+]
+
+[workspace.dependencies]
+artnet_protocol = "0.4.4"
+axum = { version = "0.8.9", features = ["ws", "json"] }
+chrono = { version = "0.4", features = ["serde"] }
+futures-util = "0.3"
+mdns-sd = "0.23.1"
+midir = "0.11.2"
+network-interface = "2.0.5"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rodio = "0.20"
+rosc = "0.11.4"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serialport = "4.10.1"
+socket2 = { version = "0.6.7", features = ["all"] }
+thiserror = "2.0"
+tokio = { version = "1", features = ["full"] }
+tokio-tungstenite = "0.26"
+tower-http = { version = "0.6", features = ["cors"] }
+tracing = "0.1"
+uniffi = "0.28"
+uuid = { version = "1", features = ["v4", "serde"] }

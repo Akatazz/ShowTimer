@@ -1,0 +1,54 @@
+name: macOS CI (Rust Core + UniFFI XCFramework + SwiftUI)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  macos-build-and-test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build embedded Web Stage Display assets
+        working-directory: web/ui
+        run: |
+          npm ci
+          npm run build
+
+      - name: Setup Rust toolchain with Apple targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run Rust core/sync/control/ffi tests on macOS
+        run: cargo test --workspace --exclude showtimer-windows
+
+      - name: Build Universal ShowTimerCore XCFramework and Swift bindings
+        run: |
+          chmod +x scripts/build-xcframework.sh
+          ./scripts/build-xcframework.sh
+
+      - name: Build and test ShowTimerShared Swift Package
+        working-directory: apps/macos-swift/Packages/ShowTimerShared
+        run: |
+          swift build
+          swift test
+
+      - name: Build ShowTimerMac SwiftPM macOS App
+        working-directory: apps/macos-swift/ShowTimerMac
+        run: |
+          swift build -c release

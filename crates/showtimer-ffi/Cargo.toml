@@ -1,0 +1,26 @@
+[package]
+name = "showtimer-ffi"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "showtimer_ffi"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+showtimer-control = { path = "../showtimer-control" }
+showtimer-core = { path = "../showtimer-core" }
+showtimer-sync = { path = "../showtimer-sync" }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uniffi = { workspace = true, features = ["cli"] }
+uuid = { workspace = true }

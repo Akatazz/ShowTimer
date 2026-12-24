@@ -1,0 +1,24 @@
+{
+  "id": "showtimer",
+  "name": "ShowTimer",
+  "shortname": "showtimer",
+  "description": "Control ShowTimer live rundowns, countdowns, stage messages, and safety interlocks with real-time variables and feedbacks.",
+  "version": "1.0.0",
+  "license": "MIT",
+  "repository": "https://github.com/showtimer/showtimer",
+  "bugs": "https://github.com/showtimer/showtimer/issues",
+  "maintainers": [
+    {
+      "name": "ShowTimer Contributors"
+    }
+  ],
+  "runtime": {
+    "type": "node22",
+    "api": "nodejs-ipc",
+    "apiVersion": "1.11.0",
+    "entrypoint": "../dist/main.js"
+  },
+  "manufacturer": "ShowTimer",
+  "products": ["ShowTimer Desktop (Windows / macOS)"],
+  "keywords": ["timer", "countdown", "rundown", "stage display", "osc", "dmx", "live event"]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "companion-module-showtimer",
+  "version": "1.0.0",
+  "description": "Official Bitfocus Companion module for ShowTimer live event timer and show-control suite",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test dist/protocol.test.js",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@companion-module/base": "^1.11.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.5.13",
+    "typescript": "^5.7.0"
+  },
+  "license": "MIT"
+}
