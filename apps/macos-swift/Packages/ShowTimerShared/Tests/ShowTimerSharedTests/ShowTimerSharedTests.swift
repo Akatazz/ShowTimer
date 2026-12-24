@@ -33,4 +33,13 @@ final class ShowTimerSharedTests: XCTestCase {
         XCTAssertFalse(store.tick.outputsArmed)
         XCTAssertFalse(store.auditEntries.isEmpty)
     }
+
+    @MainActor
+    func testExportRundownCSVReturnsBackendRows() {
+        let store = ShowTimerStore(backend: MockShowTimerBackend())
+        let csv = store.exportRundownCSV()
+        XCTAssertFalse(csv.isEmpty)
+        XCTAssertTrue(csv.contains("Cue,Title,Speaker,Mode,Planned"))
+        XCTAssertTrue(csv.contains(store.show.segments.first?.cueId ?? ""))
+    }
 }

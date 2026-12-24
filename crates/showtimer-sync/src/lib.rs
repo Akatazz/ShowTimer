@@ -4,10 +4,12 @@ pub mod discovery;
 pub mod protocol;
 pub mod server;
 
+use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::Router;
+use network_interface::{Addr, NetworkInterface, NetworkInterfaceConfig};
 use showtimer_core::ShowEngine;
 use tokio::sync::RwLock;
 
@@ -109,6 +111,15 @@ impl SyncManager {
         Ok(self.status().await)
     }
 
+    /// Loopback Stage Display URL for the local operator machine.
+    pub async fn local_stage_display_url(&self) -> Option<String> {
+        self.server
+            .read()
+            .await
+            .as_ref()
+            .map(|srv| format!("http://127.0.0.1:{}/stage", srv.bound_addr.port()))
+    }
+
     pub async fn stop_all(&self) {
         if let Some(srv) = self.server.write().await.take() {
             srv.shutdown();
@@ -126,11 +137,7 @@ impl SyncManager {
         let srv_guard = self.server.read().await;
         let (listening, listening_url, stage_display_url, connected_clients) =
             if let Some(srv) = srv_guard.as_ref() {
-                let host = if cfg.bind_interface == "0.0.0.0" {
-                    "127.0.0.1".to_string()
-                } else {
-                    cfg.bind_interface.clone()
-                };
+                let host = advertised_sync_host(&cfg.bind_interface);
                 let port = srv.bound_addr.port();
                 (
                     true,
@@ -176,6 +183,56 @@ impl SyncManager {
             discovered_peers: peers,
             last_error,
         }
+    }
+}
+
+/// Host advertised in operator-facing sync and Stage Display URLs.
+/// Wildcard binds (`0.0.0.0`) resolve to a real LAN IPv4 when one is present.
+pub fn advertised_sync_host(bind_interface: &str) -> String {
+    if bind_interface != "0.0.0.0" && bind_interface != "::" {
+        return bind_interface.to_string();
+    }
+    preferred_lan_ipv4().unwrap_or_else(|| "127.0.0.1".to_string())
+}
+
+fn preferred_lan_ipv4() -> Option<String> {
+    if let Ok(ifaces) = NetworkInterface::show() {
+        let mut fallback: Option<String> = None;
+        for iface in ifaces {
+            for addr in iface.addr {
+                if let Addr::V4(v4) = addr {
+                    let ip = v4.ip;
+                    if ip.is_loopback() || ip.is_unspecified() || ip.is_link_local() {
+                        continue;
+                    }
+                    let candidate = ip.to_string();
+                    if ip.is_private() {
+                        return Some(candidate);
+                    }
+                    if fallback.is_none() {
+                        fallback = Some(candidate);
+                    }
+                }
+            }
+        }
+        if let Some(ip) = fallback {
+            return Some(ip);
+        }
+    }
+
+    lan_ipv4_via_default_route()
+}
+
+fn lan_ipv4_via_default_route() -> Option<String> {
+    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("1.1.1.1:80").ok()?;
+    match socket.local_addr().ok()?.ip() {
+        IpAddr::V4(ip)
+            if !ip.is_loopback() && !ip.is_unspecified() && ip != Ipv4Addr::BROADCAST =>
+        {
+            Some(ip.to_string())
+        }
+        _ => None,
     }
 }
 
@@ -265,5 +322,14 @@ mod tests {
 
         client.disconnect();
         srv.shutdown();
+    }
+
+    #[test]
+    fn advertised_sync_host_keeps_explicit_bind_and_resolves_wildcard() {
+        assert_eq!(advertised_sync_host("127.0.0.1"), "127.0.0.1");
+        assert_eq!(advertised_sync_host("192.168.10.20"), "192.168.10.20");
+        let wildcard = advertised_sync_host("0.0.0.0");
+        assert!(!wildcard.is_empty());
+        assert_ne!(wildcard, "0.0.0.0");
     }
 }

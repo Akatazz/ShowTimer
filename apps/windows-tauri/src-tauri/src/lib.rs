@@ -300,17 +300,36 @@ fn list_monitors(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
 }
 
 #[tauri::command]
-fn open_stage_display_window(
+async fn open_stage_display_window(
     app: AppHandle,
+    state: State<'_, AppState>,
     monitor_index: Option<usize>,
     fullscreen: bool,
 ) -> Result<(), String> {
-    open_stage_display(&app, monitor_index, fullscreen)
+    let stage_url = state.sync.local_stage_display_url().await;
+    open_stage_display(&app, monitor_index, fullscreen, stage_url)
 }
 
 #[tauri::command]
 fn close_stage_display_window(app: AppHandle) -> Result<(), String> {
     close_stage_display(&app)
+}
+
+fn resolve_stage_dist_dir() -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(parent) = exe.parent()
+    {
+        candidates.push(parent.join("stage-dist"));
+    }
+    candidates.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../web/ui/dist"));
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("web/ui/dist"));
+        candidates.push(cwd.join("web").join("ui").join("dist"));
+    }
+    candidates
+        .into_iter()
+        .find(|path| path.join("index.html").is_file())
 }
 
 pub fn run() {
@@ -353,10 +372,7 @@ pub fn run() {
                 .flatten()
                 .unwrap_or_default();
 
-            let stage_dist = std::env::current_exe()
-                .ok()
-                .and_then(|p| p.parent().map(|d| d.join("stage-dist")))
-                .filter(|p| p.exists());
+            let stage_dist = resolve_stage_dist_dir();
 
             let sync = Arc::new(SyncManager::new(
                 engine.clone(),
